@@ -1,4 +1,5 @@
-﻿import { GoogleGenAI } from '@google/genai'
+﻿
+import { GoogleGenAI } from '@google/genai'
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -31,10 +32,14 @@ export default async function handler(req, res) {
       mode: 'gemini'
     })
   } catch (error) {
-    console.error('Gemini error:', error.status || error.code || 'unknown')
+    console.error('Gemini diagnostic:', {
+      status: error.status,
+      code: error.code,
+      message: error.message
+    })
 
     return res.status(500).json({
-      error: 'تعذر الاتصال بـ Gemini. حاول مرة أخرى.'
+      error: 'تعذر الاتصال بـ Gemini. راجع سجلات Vercel.'
     })
   }
 }
