@@ -1,5 +1,8 @@
-﻿import { GoogleGenAI } from '@google/genai'
+﻿
+import { GoogleGenAI } from '@google/genai'
 import { createClient } from '@supabase/supabase-js'
+
+const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms))
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -21,10 +24,37 @@ export default async function handler(req, res) {
       apiKey: process.env.GEMINI_API_KEY
     })
 
-    const result = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
-      contents: message.trim()
-    })
+    let result
+    let lastError
+
+    // إعادة المحاولة عند الضغط المؤقت على Gemini
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        result = await ai.models.generateContent({
+          model: 'gemini-3.8-flash',
+          contents: message.trim()
+        })
+        break
+      } catch (error) {
+        lastError = error
+
+        const status = error.status || error.code
+
+        if (status !== 503 && status !== 429) {
+          throw error
+        }
+
+        if (attempt === 3) {
+          throw error
+        }
+
+        await wait(attempt * 1500)
+      }
+    }
+
+    if (!result) {
+      throw lastError || new Error('Gemini did not return a result')
+    }
 
     const reply = result.text || 'لم يصل رد.'
     let saved = false
